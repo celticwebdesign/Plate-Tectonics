@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drifting continents</title>
+<meta name="claude:search" content="An interactive 3D globe of plate tectonics over the last 1,000 million years. Play time backwards or forwards, scrub a geological timeline, jump to moments such as Pangaea and Rodinia, and follow a modern city as its plate moves. The page takes the colour of each geological period. Also: continental drift map, paleogeography globe.">
+<style>
+{{STYLE}}
+</style>
+</head>
+<body>
+<main>
+  <section id="when" aria-label="Current time">
+    <p id="age"><span id="ageN">0</span> <span id="ageU">million years ago</span></p>
+    <h1 id="period">Quaternary</h1>
+    <p id="life"></p>
+  </section>
+
+  <section id="stage" aria-label="Globe">
+    <canvas id="globe" tabindex="0" aria-label="Globe showing the continents and plate boundaries. Drag to turn it, scroll or pinch to zoom, click land to follow it."></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <p id="fail" hidden></p>
+  </section>
+
+  <section id="story" aria-label="Key moments">
+    <h2 id="evTitle"></h2>
+    <p id="evText"></p>
+    <div class="row">
+      <button id="evOlder" type="button">Older moment</button>
+      <button id="evNewer" type="button">Newer moment</button>
+    </div>
+  </section>
+
+  <section id="follow" aria-label="Follow a place">
+    <label for="place">Follow a place on its plate</label>
+    <select id="place"><option value="">Choose a city, or click any land</option></select>
+    <div id="track" hidden>
+      <p id="where"></p>
+      <p id="stats"></p>
+      <svg id="chart" viewBox="0 0 300 96" role="img" aria-label="Latitude of the followed place through time"></svg>
+      <div class="row">
+        <label class="tick"><input type="checkbox" id="lock"> Keep it in view</label>
+        <button id="clear" type="button">Stop following</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div id="transport">
+    <button id="back" type="button" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 3v14L4 10z"/></svg>Back in time</button>
+    <button id="fwd" type="button" aria-pressed="false">Forward<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3v14l11-7z"/></svg></button>
+    <label class="tick"><input type="checkbox" id="bounce" checked> Reverse at each end</label>
+    <label class="sel">Speed <select id="speed"><option value="5">5 million years a second</option><option value="10">10 million years a second</option><option value="25" selected>25 million years a second</option><option value="60">60 million years a second</option></select></label>
+  </div>
+  <div id="timeline">
+    <div id="marks"></div>
+    <div id="strip"></div>
+    <input id="scrub" type="range" min="-1000" max="0" step="1" value="0" aria-label="Time, in millions of years ago">
+    <div id="axis" aria-hidden="true"></div>
+  </div>
+  <div id="layers">
+    <label class="tick"><input type="checkbox" id="lRidge" checked><i class="k ridge"></i>Spreading ridges</label>
+    <label class="tick"><input type="checkbox" id="lSub" checked><i class="k sub"></i>Subduction zones</label>
+    <label class="tick"><input type="checkbox" id="lTrans" checked><i class="k trans"></i>Transform and other</label>
+    <label class="tick"><input type="checkbox" id="lNames" checked>Names</label>
+    <label class="tick"><input type="checkbox" id="lColour" checked>Colour by today’s continent</label>
+  </div>
+  <details>
+    <summary>About the data</summary>
+    <p>Plate motions, coastlines and boundaries come from the published reconstruction by Merdith and others (2021), “Extending full-plate tectonic models into deep time”, Earth-Science Reviews 214, supplied by <a href="https://www.gplates.org/">GPlates</a>. The globe draws today’s coastlines carried back on their plates. It does not show ancient shorelines, seas or ice, so land you see may have been under water at the time.</p>
+    <p>Confidence falls with age. Before about 200 million years ago there is almost no ocean floor left to measure, so ocean plates and their boundaries are inferred. Ancient latitude is recorded by magnetism in rocks, but longitude is not, so east–west positions are much less certain. Boundaries are sampled every 5 million years. Each piece of land appears at the age the model gives it, so many pieces arrive together at 600 and 410 million years ago.</p>
+    <p>Keys: space plays or pauses, left and right arrows step through time, comma and full stop jump between moments. 3D drawing by three.js.</p>
+  </details>
+</footer>
+<script type="application/json" id="meta">{{META}}</script>
+<script type="text/plain" id="bin">{{BIN}}</script>
+<script>
+{{LIBS}}
+</script>
+<script>
+{{STORY}}
+</script>
+<script>
+{{APP}}
+</script>
+</body>
+</html>
