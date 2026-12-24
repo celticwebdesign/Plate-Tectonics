@@ -2,7 +2,9 @@
 
 Watch 1,000 million years of plate tectonics on a 3D globe, played backwards or forwards. Runs in your browser.
 
-![North America 90 million years ago, split by a shallow inland sea, with plate boundaries drawn around it](docs/images/inland-sea.jpg)
+**[Open the live site → plate-tectonics.pages.dev](https://plate-tectonics.pages.dev)**
+
+[![North America 90 million years ago, split by a shallow inland sea, with plate boundaries drawn around it](docs/images/inland-sea.jpg)](https://plate-tectonics.pages.dev)
 
 ## What you can do
 
