@@ -212,7 +212,7 @@ function setTime(t, fromScrub) {
     seen = p[0]; $('period').textContent = p[0]; $('life').textContent = p[3];
     document.documentElement.style.setProperty('--period', p[2]); document.documentElement.style.setProperty('--on', inkOn(p[2]));
   }
-  showEvent(EVENTS.reduce((b, e) => Math.abs(e.t - time) < Math.abs(b.t - time) ? e : b)); showPlace();
+  showEvent(EVENTS.reduce((b, e) => Math.abs(e.t - time) < Math.abs(b.t - time) ? e : b)); showPlace(); showGap();
 }
 function showEvent(e) {
   $('evOlder').disabled = time >= EVENTS.at(-1).t; $('evNewer').disabled = time <= EVENTS[0].t;
@@ -231,10 +231,11 @@ function play(d) {
 let lastDir = 1;
 const toggle = d => { if (dir === d) { lastDir = d; play(0); } else play(d); };
 let glide = null;
-function goTo(e) { // travel through time to the moment rather than cutting to it
-  play(0); const a = anchors.get(e), to = a ? rot(plateQ(a.plate, e.t), a.v) : null;
-  if (calm) { setTime(e.t); if (to) aim(to); return; }
-  glide = { from: time, to: e.t, k: 0, len: 900 + Math.min(1600, Math.abs(e.t - time) * 5) }; if (to) fly = { to, k: 0 };
+function goTo(e) { const a = anchors.get(e); travel(e.t, a ? rot(plateQ(a.plate, e.t), a.v) : null); }
+function travel(t, to) { // move through time rather than cutting to it
+  play(0);
+  if (calm) { setTime(t); if (to) aim(to); return; }
+  glide = { from: time, to: t, k: 0, len: 900 + Math.min(1600, Math.abs(t - time) * 5) }; if (to) fly = { to, k: 0 };
 }
 
 /* ---------- places ---------- */
@@ -277,6 +278,23 @@ function showPlace() {
   const x = (M.max - time) * CX; $('cur').setAttribute('x1', x); $('cur').setAttribute('x2', x); $('dot').setAttribute('cx', x); $('dot').setAttribute('cy', 48 - la * .42); $('dot').style.display = young ? 'none' : '';
 }
 
+/* ---------- fossils ---------- */
+let fossil = null;
+const siteAt = (s, t) => rot(plateQ(s.a.plate, t), s.a.v);
+function showFossil(f) {
+  if (fossil) for (const s of fossil.pins) { s.dot.remove(); s.el.remove(); }
+  fossil = f ? { ...f, pins: f.sites.map(([n, lo, la]) => ({ n, a: anchor(lo, la), dot: mk('', 'dot'), el: mk(n, 'site') })) } : null;
+  $('found').hidden = !f; $('fossil').value = f ? f.id : ''; dirty = true; if (!f) return;
+  $('foText').textContent = `${f.n} was ${f.what}. ${f.text}`; showGap();
+}
+function showGap() {
+  if (!fossil) return;
+  const [a, b] = fossil.pins, km = Math.round(Math.acos(Math.max(-1, Math.min(1, dot(siteAt(a, time), siteAt(b, time))))) * 63.71) * 100, n = Math.round(time);
+  $('foGap').textContent = `The finds in ${a.n} and ${b.n} are ${km.toLocaleString('en-GB')} km apart ${n === 0 ? 'today' : n < 0 ? 'in this forecast' : 'at this date'}.`;
+  $('foGo').textContent = Math.abs(time - fossil.t) < 1 ? 'Spread them to today' : `Go to ${fossil.t} million years ago`;
+}
+function visitFossil(t) { const m = fossil.pins.reduce((s, p) => { const v = siteAt(p, t); return [s[0] + v[0], s[1] + v[1], s[2] + v[2]]; }, [0, 0, 0]); $('lock').checked = false; if (innerWidth <= 1000) $('when').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); travel(t, unit(m)); }
+
 /* ---------- labels ---------- */
 const mk = (text, cls) => { const s = document.createElement('span'); s.textContent = text; if (cls) s.className = cls; $('labels').append(s); return s; };
 const tags = NAMES.map(n => ({ n, el: mk(n.n), w: 0 })), sup = mk('', 'super'), pin = mk('', 'pin');
@@ -288,9 +306,17 @@ function put(el, v, on, centre, taken) {
   if (ok && taken) { const mx = centre ? x : x + hw; ok = !taken.some(r => Math.abs(r[0] - mx) < r[2] + hw + 4 && Math.abs(r[1] - y) < r[3] + hh + 2); if (ok) taken.push([mx, y, hw, hh]); }
   el.style.visibility = ok ? 'visible' : 'hidden'; el.style.transform = `translate(${x - (centre ? hw : 0)}px,${y - hh}px)`;
 }
+const onScreen = v => { const w = toWorld(v).project(cam); return [(w.x + 1) / 2 * stage.clientWidth, (1 - w.y) / 2 * stage.clientHeight]; };
 function labels() {
   const on = $('lNames').checked, taken = [];
   if (place) { if (pin.textContent !== place.label) pin.textContent = place.label; const v = rot(plateQ(place.plate, time), place.v); put(pin, v, time <= place.poly.begin, false, taken); } else pin.style.visibility = 'hidden';
+  if (fossil) for (const p of fossil.pins) { const v = siteAt(p, time), here = time <= p.a.poly.begin; put(p.dot, v, here, true); p.at = p.dot.style.visibility === 'visible' ? onScreen(v) : null; }
+  if (fossil) for (const p of fossil.pins) { // name to the right of its dot, or to the left when that is taken
+    const hw = p.el.offsetWidth / 2, hh = p.el.offsetHeight / 2, free = x => !taken.some(r => Math.abs(r[0] - x) < r[2] + hw + 2 && Math.abs(r[1] - p.at[1]) < r[3] + hh + 1) && !fossil.pins.some(o => o !== p && o.at && Math.abs(o.at[0] - x) < hw + 7 && Math.abs(o.at[1] - p.at[1]) < hh + 7);
+    const x = p.at && [p.at[0] + hw, p.at[0] - hw].find(free); p.el.style.visibility = x ? 'visible' : 'hidden'; if (!x) continue;
+    p.el.classList.toggle('left', x < p.at[0]); p.el.style.transform = `translate(${x - hw}px,${p.at[1] - hh}px)`; taken.push([x, p.at[1], hw, hh]);
+  }
+  if (fossil) for (const p of fossil.pins) if (p.at) taken.push([p.at[0], p.at[1], 8, 8]); // continent names keep clear of the dots
   const s = SUPER.find(k => time >= k[0] && time <= k[1]);
   if (s) { if (sup.textContent !== s[2]) sup.textContent = s[2]; const a = anchors.get(s); put(sup, rot(plateQ(a.plate, time), a.v), on, true, taken); } else sup.style.visibility = 'hidden';
   for (const { n, el } of tags) {
@@ -337,6 +363,9 @@ $('marks').onclick = e => { const b = e.target.closest('button'); if (b) goTo(EV
 $('place').insertAdjacentHTML('beforeend', PLACES.map((p, i) => `<option value="${i}">${p[0]}</option>`).join(''));
 $('place').onchange = e => { const p = PLACES[e.target.value]; if (!p) return follow(null); const a = anchor(p[1], p[2]); follow(a, p[0]); if (time <= a.poly.begin) { const to = rot(plateQ(a.plate, time), a.v); calm ? aim(to) : fly = { to, k: 0 }; } };
 $('clear').onclick = () => follow(null);
+$('fossil').insertAdjacentHTML('beforeend', FOSSILS.map(f => `<option value="${f.id}">${f.n}, ${f.what}</option>`).join(''));
+$('fossil').onchange = e => { const f = FOSSILS.find(f => f.id === e.target.value); showFossil(f); if (f) visitFossil(f.t); };
+$('foGo').onclick = () => visitFossil(Math.abs(time - fossil.t) < 1 ? 0 : fossil.t); $('foClear').onclick = () => showFossil(null);
 $('back').onclick = () => { glide = null; toggle(1); }; $('fwd').onclick = () => { glide = null; toggle(-1); };
 $('scrub').oninput = e => { glide = null; play(0); setTime(-e.target.value, true); };
 const older = () => { const e = EVENTS.find(e => e.t > time + .5); if (e) goTo(e); }, newer = () => { const e = EVENTS.findLast(e => e.t < time - .5); if (e) goTo(e); };
@@ -350,6 +379,38 @@ addEventListener('keydown', e => {
   const k = { ' ': () => { glide = null; dir ? toggle(dir) : play(lastDir); }, ArrowLeft: () => { glide = null; play(0); setTime(time + 5); }, ArrowRight: () => { glide = null; play(0); setTime(time - 5); }, ',': older, '.': newer }[e.key];
   if (k) { e.preventDefault(); k(); }
 });
+
+/* ---------- links that reopen this view: #t=time&v=lon,lat,zoom&p=lon,lat of the followed place&k=kept in view&f=fossil&off=hidden layers ---------- */
+const LAYERS = ['lRelief', 'lRidge', 'lSub', 'lTrans', 'lNames', 'lColour'];
+const lonOf = v => Math.atan2(v[1], v[0]) / RAD, landName = p => p.name ? `${p.name.replace(/\bWAC\b/, 'West African Craton')} (${CONT[p.cont]})` : CONT[p.cont];
+function viewLink() {
+  const c = unit(toGeo(cam.position)), off = LAYERS.filter(l => !$(l).checked), q = ['t=' + +time.toFixed(1), `v=${lonOf(c).toFixed(1)},${latOf(c).toFixed(1)},${(cam.position.length() / homeDist).toFixed(2)}`];
+  if (place) q.push(`p=${lonOf(place.v).toFixed(2)},${latOf(place.v).toFixed(2)}`); if (place && $('lock').checked) q.push('k=1');
+  if (fossil) q.push('f=' + fossil.id); if (off.length) q.push('off=' + off.map(l => l.slice(1).toLowerCase()).join(','));
+  return (location.origin + location.pathname === SITE ? location.origin + location.pathname : SITE) + '#' + q.join('&');
+}
+function openLink() { // anything malformed is ignored
+  const q = new Map(location.hash.slice(1).split('&').map(s => s.split('=')));
+  const nums = (k, n) => { const a = (q.get(k) ?? '').split(','); const v = a.map(Number); return a.length === n && a.every(s => s.trim()) && v.every(Number.isFinite) ? v : null; };
+  const t = nums('t', 1); if (!t) return false;
+  glide = fly = null; play(0); $('lock').checked = false; setTime(t[0]);
+  const off = (q.get('off') ?? '').split(','); for (const l of LAYERS) { const on = !off.includes(l.slice(1).toLowerCase()); if ($(l).checked !== on && !$(l).disabled) { $(l).checked = on; $(l).onchange({ target: $(l) }); } }
+  const p = nums('p', 2), v = nums('v', 3); follow(null);
+  if (p) {
+    const i = PLACES.findIndex(k => Math.abs(k[1] - p[0]) < .02 && Math.abs(k[2] - p[1]) < .02), w = vec(...p), poly = i < 0 && polys.findLast(k => alive(k, time) && inside(k, w));
+    if (i >= 0) { follow(anchor(PLACES[i][1], PLACES[i][2]), PLACES[i][0]); $('place').value = i; } else { const a = poly ? { v: w, plate: poly.plate, poly } : anchor(...p); follow(a, landName(a.poly)); }
+    $('lock').checked = q.get('k') === '1';
+  }
+  showFossil(FOSSILS.find(f => f.id === q.get('f')));
+  if (v) { cam.position.setLength(Math.max(orbit.minDistance, Math.min(orbit.maxDistance, homeDist * v[2]))); aim(vec(v[0], v[1])); }
+  return true;
+}
+addEventListener('hashchange', openLink);
+$('share').onclick = async () => {
+  const link = viewLink(), say = $('share').firstElementChild; let ok = true; play(0); $('shareBox').hidden = true;
+  try { await navigator.clipboard.writeText(link); } catch { const b = $('shareBox'); b.hidden = false; b.value = link; b.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } if (ok) b.hidden = true; }
+  say.textContent = ok ? 'Link copied' : 'Copy the link below'; setTimeout(() => { say.textContent = 'Copy link to this view'; }, 2500);
+};
 let down = null;
 canvas.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
 canvas.addEventListener('click', e => {
@@ -358,13 +419,13 @@ canvas.addEventListener('click', e => {
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
   const hit = ray.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(), 1), new THREE.Vector3()); if (!hit) return;
   const l = landAt(toGeo(hit), time); if (!l) return;
-  $('place').value = ''; follow({ v: l.v, plate: l.poly.plate, poly: l.poly }, l.poly.name ? `${l.poly.name.replace(/\bWAC\b/, 'West African Craton')} (${CONT[l.poly.cont]})` : CONT[l.poly.cont]);
+  $('place').value = ''; follow({ v: l.v, plate: l.poly.plate, poly: l.poly }, landName(l.poly));
 });
 const ro = new ResizeObserver(() => { size(); fit(); }); ro.observe(stage);
 
 cam.position.copy(toWorld(vec(-15, 18))).setLength(4); size(); fit(); setTime(0);
-globalThis.plates = { renderer, scene, cam, setTime, goTo, EVENTS, polys, get time() { return time; }, get dir() { return dir; }, landAt, vec, aim, follow, anchor, heightAt };
+globalThis.plates = { renderer, scene, cam, setTime, goTo, EVENTS, polys, get time() { return time; }, get dir() { return dir; }, landAt, vec, aim, follow, anchor, heightAt, viewLink };
 loadRelief().catch(err => { console.error(err); $('lRelief').checked = false; $('lRelief').disabled = true; });
-if (!calm) play(1);
+if (!openLink() && !calm) play(1);
 requestAnimationFrame(frame);
 }

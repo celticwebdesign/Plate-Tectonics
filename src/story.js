@@ -58,3 +58,15 @@ const PLACES = [
 ].sort((a, b) => a[0].localeCompare(b[0]));
 const CONT = ['North America', 'South America', 'Africa', 'India', 'Europe', 'Asia', 'Australia and the Pacific', 'Antarctica'];
 const CONT_COL = ['#dd8a72', '#93bd5c', '#e8b84f', '#ee9db4', '#86a8dc', '#b796cc', '#62bfa3', '#e9efec'];
+// Sites are recorded finds in the Paleobiology Database: [name, present-day lon, lat]. The distance shown is between the first two.
+const FOSSILS = [
+  { id: 'mesosaurus', n: 'Mesosaurus', t: 280, what: 'a small swimming reptile', text: 'It lived in shallow inland water and could hardly have crossed an ocean, yet it is found on both sides of the Atlantic.',
+    sites: [['Brazil', -50.7, -25.5], ['Namibia', 18.2, -26.3], ['South Africa', 19.8, -31.5], ['Uruguay', -54, -31.9]] },
+  { id: 'glossopteris', n: 'Glossopteris', t: 270, what: 'a seed-bearing tree', text: 'Its leaves turn up across the southern lands, even in Antarctica. The seeds were too heavy to blow across an ocean.',
+    sites: [['India', 87, 23.7], ['Antarctica', 162.4, -84.2], ['Australia', 148.8, -23.3], ['South Africa', 27.9, -26.7], ['Brazil', -51, -25.5], ['Argentina', -68, -48], ['Madagascar', 44.8, -23.6], ['Falklands', -58.9, -51.8]] },
+  { id: 'lystrosaurus', n: 'Lystrosaurus', t: 250, what: 'a stocky plant-eater', text: 'It survived the great dying and became one of the commonest land animals. It walked overland between places that are now oceans apart.',
+    sites: [['South Africa', 26, -30.5], ['India', 86.9, 23.6], ['Antarctica', -174.8, -85.1], ['China', 88.8, 44], ['Russia', 45.3, 56.9]] },
+  { id: 'cynognathus', n: 'Cynognathus', t: 245, what: 'a dog-sized hunter related to mammals', text: 'A land animal through and through, found in South America, Africa and Antarctica.',
+    sites: [['Argentina', -68.6, -34.9], ['South Africa', 27.2, -31.7], ['Antarctica', 164.1, -84.3], ['Namibia', 16.5, -21.1], ['Zambia', 33, -10.9], ['Tanzania', 35.2, -10.3]] },
+];
+const SITE = 'https://plate-tectonics.pages.dev/';

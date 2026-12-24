@@ -30,6 +30,18 @@
       <button id="evOlder" type="button">Older moment</button>
       <button id="evNewer" type="button">Newer moment</button>
     </div>
+    <div id="match">
+      <label for="fossil">Match a fossil across oceans</label>
+      <select id="fossil"><option value="">Choose a fossil</option></select>
+      <div id="found" hidden>
+        <p id="foText"></p>
+        <p id="foGap"></p>
+        <div class="row">
+          <button id="foGo" type="button"></button>
+          <button id="foClear" type="button">Hide</button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section id="follow" aria-label="Follow a place">
@@ -53,6 +65,8 @@
     <button id="fwd" type="button" aria-pressed="false">Forward<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3v14l11-7z"/></svg></button>
     <label class="tick"><input type="checkbox" id="bounce" checked> Reverse at each end</label>
     <label class="sel">Speed <select id="speed"><option value="5">5 million years a second</option><option value="10">10 million years a second</option><option value="25" selected>25 million years a second</option><option value="60">60 million years a second</option></select></label>
+    <button id="share" type="button"><span aria-live="polite">Copy link to this view</span></button>
+    <input id="shareBox" type="text" readonly hidden aria-label="Link to this view">
   </div>
   <div id="timeline">
     <div id="marks"></div>
@@ -74,6 +88,7 @@
     <p>Ancient seas, land and mountains come from the <a href="https://zenodo.org/records/5460860">PALEOMAP elevation maps by Scotese and Wright (2018)</a>, used under CC BY 4.0, and go back 540 million years. They were drawn for a different plate model, so each height has been moved to the same rock in this one. Small gaps and overlaps appear where the two models disagree. They are broad estimates about 100 km across, not surveys. Ice is not drawn, though Greenland’s height today includes its ice sheet. Before 540 million years ago you see only today’s coastlines.</p>
     <p>Confidence falls with age. Before about 200 million years ago there is almost no ocean floor left to measure, so ocean plates and their boundaries are inferred. Ancient latitude is recorded by magnetism in rocks, but longitude is not, so east–west positions are much less certain. Boundaries are sampled every 5 million years. Each piece of land appears at the age the model gives it, so many pieces arrive together at 600 and 410 million years ago.</p>
     <p>The future follows a forecast by <a href="https://zenodo.org/records/10596610">Christopher Scotese’s PALEOMAP project</a>, used under CC BY 4.0 and one of several competing ideas. The first few tens of millions of years mostly extend today’s motion. After that it is informed guesswork. Land keeps today’s shape and height, so new mountains and changing seas are not shown and colliding pieces can overlap. Plate boundaries are left out because the forecast does not include them.</p>
+    <p>Fossil sites are recorded finds from the <a href="https://paleobiodb.org/">Paleobiology Database</a> (CC BY 4.0), with one typical site shown for each country. Each fossil is set at one date within the range its rocks allow.</p>
     <p>Keys: space plays or pauses, left and right arrows step through time, comma and full stop jump between moments. 3D drawing by three.js.</p>
   </details>
 </footer>

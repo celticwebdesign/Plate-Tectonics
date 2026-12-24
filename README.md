@@ -13,6 +13,8 @@ Watch 1,000 million years of plate tectonics on a 3D globe, played backwards or 
 - **See a possible future**: Africa splitting, the Atlantic closing and the next supercontinent, Pangaea Ultima.
 - **Jump to 16 key moments**, from Rodinia to Pangaea to India meeting Asia and beyond, each with a short explanation.
 - **Follow a place.** Choose a city or click any land to see its path, its latitude through time, its speed, and whether it was land or sea.
+- **Match fossils across oceans.** Four classic fossils, found on lands now thousands of kilometres apart, slide together as you go back in time.
+- **Share what you see.** "Copy link to this view" makes a link that reopens the same date, angle, followed place, fossil and layers.
 - **Show or hide** spreading ridges, subduction zones, other boundaries, names, and colouring by today's continent.
 
 Keys: space plays or pauses, left and right arrows step through time, comma and full stop jump between moments.
@@ -54,4 +56,5 @@ Cloudflare Pages redeploys the live site on every push to `main`:
 - Plate motions, coastlines and boundaries: Merdith et al. (2021), *Earth-Science Reviews* 214, 103477, via [GPlates](https://www.gplates.org/).
 - Ancient elevation: Scotese, C.R. and Wright, N. (2018), [PALEOMAP Paleodigital Elevation Models for the Phanerozoic](https://zenodo.org/records/5460860), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adapted here: refitted to the Merdith plate model and reduced in precision.
 - Future motion: Scotese, C.R. (2016), [PALEOMAP PaleoAtlas for GPlates](https://zenodo.org/records/10596610), CC BY 4.0. Adapted here: matched to the Merdith plates.
+- Fossil sites: [Paleobiology Database](https://paleobiodb.org/), CC BY 4.0.
 - 3D drawing: [three.js](https://threejs.org/), MIT licence.
