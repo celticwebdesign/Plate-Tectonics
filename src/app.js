@@ -65,7 +65,8 @@ const orbit = new OrbitControls(cam, canvas);
 Object.assign(orbit, { enablePan: false, enableDamping: !calm, dampingFactor: .08, minDistance: 1.6, maxDistance: 7, rotateSpeed: .55 });
 const tex = () => { const t = new THREE.DataTexture(new Float32Array((NP + 1) * 4), NP + 1, 1, THREE.RGBAFormat, THREE.FloatType); t.image.data.set([0, 0, 0, 1], NP * 4); return t; };
 const qNow = tex(), qRel = tex(); // slot NP is "does not move"
-const U = { time: { value: 0 }, res: { value: new THREE.Vector2() }, dpr: { value: 1 }, byCont: { value: 1 }, show: { value: new THREE.Vector4(1, 1, 1, 1) } };
+const U = { time: { value: 0 }, res: { value: new THREE.Vector2() }, dpr: { value: 1 }, byCont: { value: 1 }, show: { value: new THREE.Vector4(1, 1, 1, 1) }, relief: { value: null }, rl: { value: new THREE.Vector2(0, 0) } }; // rl: which height map, how strongly shown
+const RW = 360, RH = 181, RMAX = 540; // height maps: 1 degree grid, 5 million year steps back to 540
 const GL = `
 uniform highp sampler2D quats; uniform float time;
 vec3 turn(vec3 v, float p){ vec4 q = texelFetch(quats, ivec2(int(p + .5), 0), 0); vec3 r = v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); return vec3(r.x, r.z, -r.y); }`;
@@ -73,6 +74,15 @@ vec3 turn(vec3 v, float p){ vec4 q = texelFetch(quats, ivec2(int(p + .5), 0), 0)
 const FAR = 'if (dot(vP, cameraPosition) < 1.) discard;';
 const mat = (q, vertexShader, fragmentShader, extra = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, quats: { value: q }, ...extra }, vertexShader: GL + vertexShader, fragmentShader: 'uniform float time;\n' + fragmentShader, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide });
 const LIGHT = 'float lit(vec3 n){ vec3 f = normalize(cameraPosition), r = normalize(cross(vec3(0.,1.,0.), f)), u = cross(f, r); return .5 + .5 * dot(n, normalize(f * 1. - r * .55 + u * .6)); }';
+const SURFACE = `uniform highp sampler2DArray relief; uniform vec2 rl;
+  float metres(vec3 o){ vec3 n = normalize(o); vec2 uv = vec2((degrees(atan(n.y, n.x)) + 180.5) / 360., (degrees(asin(clamp(n.z, -1., 1.))) + 90.5) / 181.);
+    float k = floor(rl.x), s = (mix(texture(relief, vec3(uv, k)).r, texture(relief, vec3(uv, min(k + 1., 108.))).r, rl.x - k) * 255. - 127.5) / 126.; return sign(s) * s * s * 6000.; }
+  vec4 surface(vec3 o, vec3 p, vec3 ground){ float e = metres(o);
+    vec2 slope = vec2(dFdx(e) / max(1e-6, length(dFdx(p))), dFdy(e) / max(1e-6, length(dFdy(p))));
+    vec3 hill = mix(mix(ground, vec3(.47,.33,.22), .8 * smoothstep(600., 2000., e)), vec3(.98,.95,.89), smoothstep(2300., 4200., e)) * (1. + clamp(dot(slope, vec2(1., -1.)) * 5e-6, -.28, .22));
+    vec3 sea = mix(vec3(.20,.47,.55), vec3(.42,.72,.75), smoothstep(-400., 0., e));
+    float w = clamp(fwidth(e), 1., 60.), shore = smoothstep(-w, w, e); // never 0: smoothstep is undefined there and some drivers draw flat sea floor as land
+    return vec4(mix(sea, hill, shore), max(shore, .92 * smoothstep(-2400., -300., e))); }`;
 const add = (g, m, order) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = order; scene.add(o); return o; };
 
 add(new THREE.SphereGeometry(1, 128, 64), new THREE.ShaderMaterial({
@@ -92,12 +102,43 @@ const attr = (g, n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(
 attr(lg, 'position', land.pos, 3); attr(lg, 'plate', land.plate, 1); attr(lg, 'life', land.life, 2); attr(lg, 'col', land.col, 3); lg.setIndex(land.idx);
 add(lg, mat(qNow, `attribute float plate; attribute vec2 life; attribute vec3 col; varying vec3 vP, vC, vO;
   void main(){ vP = turn(position, plate); vC = col; vO = position; gl_Position = time > life.x || time < life.y ? vec4(2.,2.,2.,1.) : projectionMatrix * viewMatrix * vec4(vP, 1.); }`,
-`uniform float byCont; varying vec3 vP, vC, vO; ${LIGHT}
+`uniform float byCont; varying vec3 vP, vC, vO; ${LIGHT} ${SURFACE}
   float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float noise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h(i), h(i+vec3(1,0,0)), f.x), mix(h(i+vec3(0,1,0)), h(i+vec3(1,1,0)), f.x), f.y), mix(mix(h(i+vec3(0,0,1)), h(i+vec3(1,0,1)), f.x), mix(h(i+vec3(0,1,1)), h(i+vec3(1,1,1)), f.x), f.y), f.z); }
   void main(){ ${FAR} float g = noise(vO * 9.) * .6 + noise(vO * 26.) * .4;
-    vec3 c = mix(vec3(.80,.76,.62), vC, byCont) * (.88 + .2 * g) * mix(.42, 1.06, smoothstep(.1, .95, lit(normalize(vP))));
-    gl_FragColor = vec4(c, 1.); }`), 1);
+    vec4 c = vec4(mix(vec3(.80,.76,.62), vC, byCont) * (.88 + .2 * g), 1.);
+    if (rl.y > 0.) c = mix(c, surface(vO, vP, c.rgb), rl.y);
+    gl_FragColor = vec4(c.rgb * mix(.42, 1.06, smoothstep(.1, .95, lit(normalize(vP)))), c.a); }`), 1);
+
+/* ---------- ancient shorelines: heights stored at each rock's present-day position, so they ride the plates too ---------- */
+let heights = null;
+async function loadRelief() {
+  const z = Uint8Array.from(atob($('relief').textContent), c => c.charCodeAt(0));
+  const b = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+  const [n, np, nc] = new Int32Array(b, 0, 3), pts = new Int32Array(b, 12, np), cells = new Int32Array(b, 12 + np * 4, nc * 2), step = new Uint8Array(b, 12 + np * 4 + nc * 8);
+  heights = new Uint8Array(n * RW * RH);
+  for (let k = 0; k < n; k++) for (let j = 0; j < np; j++) heights[k * RW * RH + pts[j]] = (k ? heights[(k - 1) * RW * RH + pts[j]] : 0) + step[k * np + j];
+  const t = new THREE.DataArrayTexture(heights, RW, RH, n);
+  Object.assign(t, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, unpackAlignment: 1, needsUpdate: true }); U.relief.value = t;
+  // the shelf beyond today's coastline, carried by the nearest piece of land
+  const s = { pos: [], plate: [], life: [], col: [], idx: [] };
+  for (let i = 0; i < nc; i++) {
+    const la = Math.floor(cells[i * 2] / RW) - 90, lo = cells[i * 2] % RW - 180, p = polys[cells[i * 2 + 1]], c = new THREE.Color(CONT_COL[p.cont]), o = i * 4;
+    for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { s.pos.push(...vec(lo + x, la + y)); s.plate.push(p.plate); s.life.push(p.begin, p.end); s.col.push(c.r, c.g, c.b); }
+    s.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const g = new THREE.BufferGeometry(); attr(g, 'position', s.pos, 3); attr(g, 'plate', s.plate, 1); attr(g, 'life', s.life, 2); attr(g, 'col', s.col, 3); g.setIndex(s.idx);
+  add(g, mat(qNow, `attribute float plate; attribute vec2 life; attribute vec3 col; uniform vec2 rl; varying vec3 vP, vC, vO;
+  void main(){ vP = turn(position, plate); vC = col; vO = position; gl_Position = rl.y <= 0. || time > life.x || time < life.y ? vec4(2.,2.,2.,1.) : projectionMatrix * viewMatrix * vec4(vP, 1.); }`,
+  `uniform float byCont; varying vec3 vP, vC, vO; ${LIGHT} ${SURFACE}
+  void main(){ ${FAR} vec4 c = surface(vO, vP, mix(vec3(.80,.76,.62), vC, byCont) * .98); gl_FragColor = vec4(c.rgb * mix(.42, 1.06, smoothstep(.1, .95, lit(normalize(vP)))), c.a * rl.y); }`), .5);
+  setTime(time, true);
+}
+function heightAt(v, t) { // metres above sea level at time t of a present-day position
+  if (!heights || t > RMAX) return null;
+  const at = (Math.round(Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD) + 90) * RW + (Math.round(Math.atan2(v[1], v[0]) / RAD) + 180) % RW, h = heights[Math.round(t / 5) * RW * RH + at], s = (h - 127.5) / 126;
+  return h ? Math.sign(s) * s * s * 6000 : null;
+}
 
 /* Lines are screen-space ribbons so they keep a constant width. */
 function lineGeo(lines) { // {pts, plate, type, life}
@@ -152,6 +193,7 @@ const inkOn = h => (lum(h) + .05) / .058 > 1.05 / (lum(h) + .05) ? '#10181c' : '
 
 function setTime(t, fromScrub) {
   time = Math.max(0, Math.min(M.max, t)); dirty = true; U.time.value = time;
+  U.rl.value.set(Math.min(RMAX, time) / 5, heights && $('lRelief').checked ? Math.max(0, Math.min(1, (RMAX + 10 - time) / 10)) : 0);
   const s = Math.round(time / M.step), tk = s * M.step;
   for (let p = 0; p < NP; p++) {
     const q = plateQ(p, time), r = mul(q, inv(plateQ(p, tk))); // boundaries ride their plate between samples
@@ -222,12 +264,13 @@ function follow(a, label) {
   $('chart').innerHTML = `<g stroke="currentColor" stroke-opacity=".45">${[60, 0, -60].map(l => `<path d="M0 ${Y(l)}H300" ${l ? 'stroke-dasharray="2 4"' : ''}/>`).join('')}</g><polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((v, i) => X(i * 5) + ',' + Y(latOf(v)).toFixed(1)).join(' ')}"/><line id="cur" y1="4" y2="92" stroke="currentColor" stroke-width="1.5"/><circle id="dot" r="5" fill="#d5202a" stroke="#fff" stroke-width="2"/><text x="2" y="${Y(60) - 4}">60° N</text><text x="2" y="${Y(0) - 4}">Equator</text><text x="2" y="${Y(-60) - 4}">60° S</text>`;
   showPlace();
 }
+const ground = e => e === null ? '' : e < -1000 ? ' The maps place it in deep water.' : e < 0 ? ' It is under a shallow sea.' : e > 1500 ? ` It is in mountains, roughly ${(Math.round(e / 500) * 500).toLocaleString('en-GB')} metres up.` : ' It is dry land.';
 function showPlace() {
   if (!place) return;
   const v = rot(plateQ(place.plate, time), place.v), la = latOf(v), young = time > place.poly.begin;
   const a = Math.max(0, time - 2.5), b = Math.min(M.max, a + 5), d = Math.acos(Math.min(1, dot(rot(plateQ(place.plate, a), place.v), rot(plateQ(place.plate, b), place.v))));
   const zone = Math.abs(la) < 23.4 ? 'in the tropics' : Math.abs(la) > 66.6 ? 'in the polar zone' : 'in the mid-latitudes';
-  $('stats').textContent = young ? `This land formed about ${Math.round(place.poly.begin)} million years ago, so it is not on the map yet.` : `${Math.round(Math.abs(la))}° ${la < 0 ? 'south' : 'north'}, ${zone}. Moving about ${(d * 6371e5 / ((b - a) * 1e6)).toFixed(1)} cm a year.`;
+  $('stats').textContent = young ? `This land formed about ${Math.round(place.poly.begin)} million years ago, so it is not on the map yet.` : `${Math.round(Math.abs(la))}° ${la < 0 ? 'south' : 'north'}, ${zone}. Moving about ${(d * 6371e5 / ((b - a) * 1e6)).toFixed(1)} cm a year.${ground(heightAt(place.v, time))}`;
   const x = 300 - time * .3; $('cur').setAttribute('x1', x); $('cur').setAttribute('x2', x); $('dot').setAttribute('cx', x); $('dot').setAttribute('cy', 48 - la * .42); $('dot').style.display = young ? 'none' : '';
 }
 
@@ -295,7 +338,7 @@ $('scrub').oninput = e => { glide = null; play(0); setTime(-e.target.value, true
 const older = () => { const e = EVENTS.find(e => e.t > time + .5); if (e) goTo(e); }, newer = () => { const e = EVENTS.findLast(e => e.t < time - .5); if (e) goTo(e); };
 $('evOlder').onclick = older; $('evNewer').onclick = newer;
 const flag = (id, f) => { $(id).onchange = e => { f(e.target.checked ? 1 : 0); dirty = true; }; };
-flag('lRidge', v => U.show.value.x = v); flag('lSub', v => U.show.value.y = v); flag('lTrans', v => U.show.value.z = v); flag('lColour', v => U.byCont.value = v); flag('lNames', () => {});
+flag('lRidge', v => U.show.value.x = v); flag('lSub', v => U.show.value.y = v); flag('lTrans', v => U.show.value.z = v); flag('lColour', v => U.byCont.value = v); flag('lNames', () => {}); flag('lRelief', () => setTime(time, true));
 $('lock').onchange = () => { fly = null; };
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches('select, summary, a') || (e.key === ' ' && e.target.matches('button, input[type=checkbox]'))) return;
@@ -316,7 +359,8 @@ canvas.addEventListener('click', e => {
 const ro = new ResizeObserver(() => { size(); fit(); }); ro.observe(stage);
 
 cam.position.copy(toWorld(vec(-15, 18))).setLength(4); size(); fit(); setTime(0);
-globalThis.plates = { renderer, scene, cam, setTime, goTo, EVENTS, polys, get time() { return time; }, get dir() { return dir; }, landAt, vec, aim, follow, anchor };
+globalThis.plates = { renderer, scene, cam, setTime, goTo, EVENTS, polys, get time() { return time; }, get dir() { return dir; }, landAt, vec, aim, follow, anchor, heightAt };
+loadRelief().catch(err => { console.error(err); $('lRelief').checked = false; $('lRelief').disabled = true; });
 if (!calm) play(1);
 requestAnimationFrame(frame);
 }

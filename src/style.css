@@ -60,7 +60,7 @@ footer{background:var(--deck);color:var(--deckInk);padding:12px 28px 16px;paddin
 #axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 #axis span:first-child{transform:none}#axis span:last-child{transform:translateX(-100%)}
 .k{width:26px;height:4px;display:inline-block}
-.ridge{background:#ff7a3d}.trans{background:#86c5d0;height:2px}
+.relief{height:10px;background:linear-gradient(90deg,#33788c,#6bb8bf 38%,#e8b84f 38%,#785438 75%,#faf2e3)}.ridge{background:#ff7a3d}.trans{background:#86c5d0;height:2px}
 .sub{background:linear-gradient(#fff,#fff) 0 100%/100% 3px no-repeat,conic-gradient(from 135deg at 50% 0,#fff 90deg,transparent 0) 0 0/13px 7px;height:10px}
 details{max-width:80ch;margin-top:2px}summary{cursor:pointer;min-height:32px;line-height:32px}details p{margin:4px 0 10px;color:#ccd6da}a{color:inherit}
 @media(max-width:1000px){

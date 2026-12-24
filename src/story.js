@@ -21,6 +21,7 @@ const EVENTS = [
   { t: 0, title: 'Today', look: [-15, 15], text: 'Plates are still moving, at about the speed fingernails grow. The Atlantic widens by a couple of centimetres a year while the Pacific slowly shrinks.' },
   { t: 50, title: 'India meets Asia', look: [79, 24], text: 'After a fast run north, India begins to collide with Asia. The gap you see here was filled by India’s northern edge, since crumpled into the Himalaya, which are still rising.' },
   { t: 66, title: 'The dinosaurs’ last day', look: [-89, 21], text: 'An asteroid strikes what is now Mexico’s Yucatán coast. India is still an island, crossing the hotspot whose lavas built the Deccan Traps.' },
+  { t: 90, title: 'A sea splits North America', look: [-98, 47], text: 'High seas flood the low middle of the continent, leaving land to the west and east. Sharks and giant marine reptiles swim over what is now Kansas.' },
   { t: 125, title: 'The South Atlantic opens', look: [-38, -8], text: 'South America and Africa unzip from the south. Follow Rio de Janeiro or Lagos to see how closely the two coasts once fitted.' },
   { t: 180, title: 'Pangaea starts to break', look: [-12, 22], text: 'North America pulls away from Africa and the Central Atlantic begins as a narrow seaway. Vast eruptions around 201 million years ago marked the rifting.' },
   { t: 252, title: 'The great dying', look: [-5, 30], text: 'Huge eruptions in Siberia coincide with the worst mass extinction known. Nearly all land is joined in one supercontinent, Pangaea.' },
