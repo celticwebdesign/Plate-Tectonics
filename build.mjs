@@ -18,6 +18,7 @@ const { OrbitControls } = ${wrap(rd('vendor/OrbitControls.js'), { three: 'THREE'
 const parts = {
   STYLE: rd('src/style.css'), LIBS: js, STORY: rd('src/story.js'), APP: rd('src/app.js'),
   META: rd('data/plates.json').replace(/</g, '\\u003c'), BIN: fs.readFileSync(path.join(import.meta.dirname, 'data/plates.bin')).toString('base64'),
+  FUTURE: fs.readFileSync(path.join(import.meta.dirname, 'data/future.bin')).toString('base64'),
   RELIEF: fs.readFileSync(path.join(import.meta.dirname, 'data/relief.bin')).toString('base64'),
 };
 for (const k of ['LIBS', 'STORY', 'APP']) if (/<\/script/i.test(parts[k])) throw new Error('</script in ' + k);

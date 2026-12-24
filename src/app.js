@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id), RAD = Math.PI / 180;
 const M = JSON.parse($('meta').textContent);
 const raw = Uint8Array.from(atob($('bin').textContent), c => c.charCodeAt(0));
 const I16 = new Int16Array(raw.buffer), COORD = M.nRot, NP = M.plates.length, NS = M.max / M.step + 1;
+const FUT = new Int16Array(Uint8Array.from(atob($('future').textContent), c => c.charCodeAt(0)).buffer), NF = FUT.length / 4 / NP; M.min = -(NF - 1) * M.step; // times below 0 are the forecast
 THREE.ColorManagement.enabled = false; // colours below are plain screen values
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -19,8 +20,8 @@ const rot = (q, v) => {
 const inv = q => [q[0], -q[1], -q[2], -q[3]];
 const mul = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2], a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
 function plateQ(p, t) { // samples were made sign-continuous in the pack step
-  const s = Math.min(NS - 2, Math.max(0, Math.floor(t / M.step))), f = t / M.step - s, o = (p * NS + s) * 4, q = [0, 0, 0, 0];
-  let n = 0; for (let k = 0; k < 4; k++) { q[k] = I16[o + k] * (1 - f) + I16[o + 4 + k] * f; n += q[k] * q[k]; }
+  const Q = t < 0 ? FUT : I16, N = t < 0 ? NF : NS, x = Math.abs(t) / M.step, s = Math.min(N - 2, Math.floor(x)), f = x - s, o = (p * N + s) * 4, q = [0, 0, 0, 0];
+  let n = 0; for (let k = 0; k < 4; k++) { q[k] = Q[o + k] * (1 - f) + Q[o + 4 + k] * f; n += q[k] * q[k]; }
   n = Math.sqrt(n); return q.map(k => k / n);
 }
 const toWorld = v => new THREE.Vector3(v[0], v[2], -v[1]), toGeo = w => [w.x, -w.z, w.y];
@@ -28,7 +29,7 @@ const toWorld = v => new THREE.Vector3(v[0], v[2], -v[1]), toGeo = w => [w.x, -w
 /* ---------- unpack outlines and turn each into triangles (present-day positions; motion is rigid) ---------- */
 let at = COORD;
 const readLine = n => { const out = []; for (let i = 0; i < n; i++, at += 2) out.push(vec(I16[at] / 32767 * 180, I16[at + 1] / 32767 * 90)); return out; };
-const polys = M.polys.map(([plate, begin, end, name, cont, n]) => ({ plate, begin, end, name: M.names[name], cont, ring: readLine(n) }));
+const polys = M.polys.map(([plate, begin, end, name, cont, n]) => ({ plate, begin, end: end || -1e4, name: M.names[name], cont, ring: readLine(n) }));
 const land = { pos: [], plate: [], life: [], col: [], idx: [] };
 for (const p of polys) {
   // flat equal-area projection about the outline's centre
@@ -135,7 +136,7 @@ async function loadRelief() {
   setTime(time, true);
 }
 function heightAt(v, t) { // metres above sea level at time t of a present-day position
-  if (!heights || t > RMAX) return null;
+  if (!heights || t > RMAX || t < 0) return null;
   const at = (Math.round(Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD) + 90) * RW + (Math.round(Math.atan2(v[1], v[0]) / RAD) + 180) % RW, h = heights[Math.round(t / 5) * RW * RH + at], s = (h - 127.5) / 126;
   return h ? Math.sign(s) * s * s * 6000 : null;
 }
@@ -192,19 +193,20 @@ const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) 
 const inkOn = h => (lum(h) + .05) / .058 > 1.05 / (lum(h) + .05) ? '#10181c' : '#ffffff';
 
 function setTime(t, fromScrub) {
-  time = Math.max(0, Math.min(M.max, t)); dirty = true; U.time.value = time;
-  U.rl.value.set(Math.min(RMAX, time) / 5, heights && $('lRelief').checked ? Math.max(0, Math.min(1, (RMAX + 10 - time) / 10)) : 0);
+  time = Math.max(M.min, Math.min(M.max, t)); dirty = true; U.time.value = time;
+  U.rl.value.set(Math.max(0, Math.min(RMAX, time)) / 5, heights && $('lRelief').checked ? Math.max(0, Math.min(1, (RMAX + 10 - time) / 10)) : 0);
   const s = Math.round(time / M.step), tk = s * M.step;
   for (let p = 0; p < NP; p++) {
     const q = plateQ(p, time), r = mul(q, inv(plateQ(p, tk))); // boundaries ride their plate between samples
     qNow.image.data.set([q[1], q[2], q[3], q[0]], p * 4); qRel.image.data.set([r[1], r[2], r[3], r[0]], p * 4);
   }
   qNow.needsUpdate = qRel.needsUpdate = true;
-  if (s !== snap) { snap = s; const c = cache[s] ??= [lineGeo(snapLines[s]), teethGeo(snapLines[s])]; [bounds.geometry, teeth.geometry] = c; }
+  bounds.visible = teeth.visible = time >= 0; // nobody publishes where future boundaries will run
+  if (s !== snap && s >= 0) { snap = s; const c = cache[s] ??= [lineGeo(snapLines[s]), teethGeo(snapLines[s])]; [bounds.geometry, teeth.geometry] = c; }
   const shown = Math.round(time);
-  $('ageN').textContent = shown === 0 ? 'Now' : shown; $('ageU').textContent = shown === 0 ? 'the present day' : 'million years ago';
+  $('ageN').textContent = shown === 0 ? 'Now' : Math.abs(shown); $('ageU').textContent = shown === 0 ? 'the present day' : shown < 0 ? 'million years from now' : 'million years ago';
   if (!fromScrub) $('scrub').value = -time;
-  $('scrub').setAttribute('aria-valuetext', shown + ' million years ago');
+  $('scrub').setAttribute('aria-valuetext', Math.abs(shown) + (shown < 0 ? ' million years from now' : ' million years ago'));
   const p = period(time);
   if (p[0] !== seen) {
     seen = p[0]; $('period').textContent = p[0]; $('life').textContent = p[3];
@@ -213,13 +215,13 @@ function setTime(t, fromScrub) {
   showEvent(EVENTS.reduce((b, e) => Math.abs(e.t - time) < Math.abs(b.t - time) ? e : b)); showPlace();
 }
 function showEvent(e) {
-  $('evOlder').disabled = time >= EVENTS.at(-1).t; $('evNewer').disabled = time <= 0;
+  $('evOlder').disabled = time >= EVENTS.at(-1).t; $('evNewer').disabled = time <= EVENTS[0].t;
   if (e === lastEv) return; lastEv = e;
-  $('evTitle').textContent = e.t ? `${e.title}, ${e.t} million years ago` : e.title; $('evText').textContent = e.text;
+  $('evTitle').textContent = !e.t ? e.title : e.t < 0 ? `${e.title}, ${-e.t} million years from now` : `${e.title}, ${e.t} million years ago`; $('evText').textContent = e.text;
   [...$('marks').children].forEach((b, i) => b.classList.toggle('on', EVENTS[i] === e));
 }
 function play(d) {
-  dir = d; if (d > 0 && time >= M.max) setTime(0); if (d < 0 && time <= 0) setTime(M.max);
+  dir = d; if (d > 0 && time >= M.max) setTime(M.min); if (d < 0 && time <= M.min) setTime(M.max);
   for (const [id, k, name] of [['back', 1, 'Back in time'], ['fwd', -1, 'Forward']]) { // dir +1 = growing age
     const on = dir === k; $(id).setAttribute('aria-pressed', on);
     [...$(id).childNodes].find(n => n.nodeType === 3).textContent = on ? 'Pause' : name;
@@ -253,25 +255,26 @@ function anchor(lo, la) { // present-day place → the piece of land it belongs 
   return { v, plate: p.plate, poly: p };
 }
 const anchors = new Map([...EVENTS.map(e => [e, anchor(...e.look)]), ...NAMES.map(n => [n, anchor(...n.at)]), ...SUPER.map(s => [s, anchor(...s[3])])]);
+const CX = 300 / (M.max - M.min);
 const latOf = v => Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD;
 function follow(a, label) {
   place = a && { ...a, label }; $('track').hidden = !a; trail.visible = !!a; dirty = true;
   if (!a) { $('place').value = ''; return; }
-  const old = Math.min(M.max, a.poly.begin), pts = []; for (let t = 0; t <= old; t += 5) pts.push(rot(plateQ(a.plate, t), a.v));
+  const old = Math.min(M.max, a.poly.begin), pts = []; for (let t = M.min; t <= old; t += 5) pts.push(rot(plateQ(a.plate, t), a.v));
   trail.geometry.dispose(); trail.geometry = lineGeo([{ pts, plate: NP, type: 4 }]);
   $('where').textContent = label;
-  const X = t => 300 - t * .3, Y = la => 48 - la * .42;
-  $('chart').innerHTML = `<g stroke="currentColor" stroke-opacity=".45">${[60, 0, -60].map(l => `<path d="M0 ${Y(l)}H300" ${l ? 'stroke-dasharray="2 4"' : ''}/>`).join('')}</g><polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((v, i) => X(i * 5) + ',' + Y(latOf(v)).toFixed(1)).join(' ')}"/><line id="cur" y1="4" y2="92" stroke="currentColor" stroke-width="1.5"/><circle id="dot" r="5" fill="#d5202a" stroke="#fff" stroke-width="2"/><text x="2" y="${Y(60) - 4}">60° N</text><text x="2" y="${Y(0) - 4}">Equator</text><text x="2" y="${Y(-60) - 4}">60° S</text>`;
+  const X = t => (M.max - t) * CX, Y = la => 48 - la * .42;
+  $('chart').innerHTML = `<g stroke="currentColor" stroke-opacity=".45">${[60, 0, -60].map(l => `<path d="M0 ${Y(l)}H300" ${l ? 'stroke-dasharray="2 4"' : ''}/>`).join('')}</g><polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((v, i) => X(M.min + i * 5) + ',' + Y(latOf(v)).toFixed(1)).join(' ')}"/><line id="cur" y1="4" y2="92" stroke="currentColor" stroke-width="1.5"/><circle id="dot" r="5" fill="#d5202a" stroke="#fff" stroke-width="2"/><text x="2" y="${Y(60) - 4}">60° N</text><text x="2" y="${Y(0) - 4}">Equator</text><text x="2" y="${Y(-60) - 4}">60° S</text>`;
   showPlace();
 }
-const ground = e => e === null ? '' : e < -1000 ? ' The maps place it in deep water.' : e < 0 ? ' It is under a shallow sea.' : e > 1500 ? ` It is in mountains, roughly ${(Math.round(e / 500) * 500).toLocaleString('en-GB')} metres up.` : ' It is dry land.';
+const ground = e => e === null ? '' : e < -1000 ? ' The maps place it in deep water.' : e < 0 ? ' The maps place it under a shallow sea.' : e > 1500 ? ` The maps place it in mountains, roughly ${(Math.round(e / 500) * 500).toLocaleString('en-GB')} metres up.` : ' The maps place it on dry land.';
 function showPlace() {
   if (!place) return;
   const v = rot(plateQ(place.plate, time), place.v), la = latOf(v), young = time > place.poly.begin;
-  const a = Math.max(0, time - 2.5), b = Math.min(M.max, a + 5), d = Math.acos(Math.min(1, dot(rot(plateQ(place.plate, a), place.v), rot(plateQ(place.plate, b), place.v))));
+  const a = Math.max(M.min, time < 0 ? Math.min(-5, time - 2.5) : time - 2.5 < 0 ? 0 : time - 2.5), b = Math.min(M.max, a + 5), d = Math.acos(Math.min(1, dot(rot(plateQ(place.plate, a), place.v), rot(plateQ(place.plate, b), place.v))));
   const zone = Math.abs(la) < 23.4 ? 'in the tropics' : Math.abs(la) > 66.6 ? 'in the polar zone' : 'in the mid-latitudes';
-  $('stats').textContent = young ? `This land formed about ${Math.round(place.poly.begin)} million years ago, so it is not on the map yet.` : `${Math.round(Math.abs(la))}° ${la < 0 ? 'south' : 'north'}, ${zone}. Moving about ${(d * 6371e5 / ((b - a) * 1e6)).toFixed(1)} cm a year.${ground(heightAt(place.v, time))}`;
-  const x = 300 - time * .3; $('cur').setAttribute('x1', x); $('cur').setAttribute('x2', x); $('dot').setAttribute('cx', x); $('dot').setAttribute('cy', 48 - la * .42); $('dot').style.display = young ? 'none' : '';
+  $('stats').textContent = young ? `This land formed about ${Math.round(place.poly.begin)} million years ago, so it is not on the map yet.` : `${Math.round(Math.abs(la))}° ${la < 0 ? 'south' : 'north'}, ${zone}. ${time < 0 ? 'Forecast to move' : 'Moving'} about ${(d * 6371e5 / ((b - a) * 1e6)).toFixed(1)} cm a year.${ground(time < 2.5 ? null : heightAt(place.v, time))}`;
+  const x = (M.max - time) * CX; $('cur').setAttribute('x1', x); $('cur').setAttribute('x2', x); $('dot').setAttribute('cx', x); $('dot').setAttribute('cy', 48 - la * .42); $('dot').style.display = young ? 'none' : '';
 }
 
 /* ---------- labels ---------- */
@@ -282,7 +285,7 @@ function put(el, v, on, centre, taken) {
   const w = toWorld(v), face = w.dot(cam.position) - 1; w.project(cam);
   const W = stage.clientWidth, H = stage.clientHeight, x = (w.x + 1) / 2 * W, y = (1 - w.y) / 2 * H, hw = el.offsetWidth / 2, hh = el.offsetHeight / 2;
   let ok = on && face > .25;
-  if (ok && taken) { ok = !taken.some(r => Math.abs(r[0] - x) < r[2] + hw + 4 && Math.abs(r[1] - y) < r[3] + hh + 2); if (ok) taken.push([x, y, hw, hh]); }
+  if (ok && taken) { const mx = centre ? x : x + hw; ok = !taken.some(r => Math.abs(r[0] - mx) < r[2] + hw + 4 && Math.abs(r[1] - y) < r[3] + hh + 2); if (ok) taken.push([mx, y, hw, hh]); }
   el.style.visibility = ok ? 'visible' : 'hidden'; el.style.transform = `translate(${x - (centre ? hw : 0)}px,${y - hh}px)`;
 }
 function labels() {
@@ -314,7 +317,7 @@ function frame(now) {
   if (glide) { glide.k = Math.min(1, glide.k + dt / glide.len); setTime(glide.from + (glide.to - glide.from) * ease(glide.k)); if (glide.k === 1) glide = null; }
   else if (dir) {
     let t = time + dir * dt / 1000 * $('speed').value;
-    if (t >= M.max || t <= 0) { const end = t <= 0 ? 0 : M.max; setTime(end); play($('bounce').checked ? -dir : 0); } else setTime(t);
+    if (t >= M.max || t <= M.min) { const end = t <= M.min ? M.min : M.max; setTime(end); play($('bounce').checked ? -dir : 0); } else setTime(t);
   }
   if (place && $('lock').checked && !dragging && time <= place.poly.begin) { const v = rot(plateQ(place.plate, time), place.v), c = unit(toGeo(cam.position)); if (dot(c, v) < .99995) aim(unit(mix(c, v, calm ? 1 : .08))); }
   else if (fly) { fly.k = Math.min(1, fly.k + dt / 1400); aim(unit(mix(unit(toGeo(cam.position)), fly.to, .02 + ease(fly.k) * .15))); if (fly.k === 1) fly = null; }
@@ -325,10 +328,11 @@ orbit.addEventListener('change', () => dirty = true);
 orbit.addEventListener('start', () => { dragging = true; fly = null; }); orbit.addEventListener('end', () => dragging = false);
 
 /* ---------- controls ---------- */
-$('strip').innerHTML = PERIODS.map((p, i) => { const w = (p[1] - (PERIODS[i + 1]?.[1] ?? 0)) / 10; return `<div style="width:${w}%;background:${p[2]};color:${inkOn(p[2])}" title="${p[0]}">${p[0]}</div>`; }).join('');
+const PC = 100 / (M.max - M.min), LEFT = t => (M.max - t) * PC; $('scrub').min = -M.max; $('scrub').max = -M.min;
+$('strip').innerHTML = PERIODS.map((p, i) => { const w = (p[1] - (PERIODS[i + 1]?.[1] ?? M.min)) * PC; return `<div style="width:${w}%;background:${p[2]};color:${inkOn(p[2])}" title="${p[0]}">${p[0]}</div>`; }).join('');
 const fit = () => { for (const d of $('strip').children) { d.style.fontSize = ''; d.textContent = d.title; if (d.scrollWidth > d.clientWidth) { d.textContent = d.title.slice(0, 1); if (d.scrollWidth > d.clientWidth) d.textContent = ''; } } };
-$('axis').innerHTML = [1000, 800, 600, 400, 200, 0].map(t => `<span style="left:${100 - t / 10}%">${t ? t + (t === 1000 ? ' million years ago' : '') : 'Now'}</span>`).join('');
-$('marks').innerHTML = EVENTS.map((e, i) => `<button type="button" data-i="${i}" style="left:${100 - e.t / 10}%" title="${e.title}, ${e.t || 'today'}" aria-label="Go to ${e.title}"></button>`).join('');
+$('axis').innerHTML = [1000, 800, 600, 400, 200, 0, M.min].map(t => `<span style="left:${LEFT(t)}%">${t > 0 ? t + (t === 1000 ? ' million years ago' : '') : t ? '+' + -t : 'Now'}</span>`).join('');
+$('marks').innerHTML = EVENTS.map((e, i) => `<button type="button" data-i="${i}" style="left:${LEFT(e.t)}%" title="${e.title}, ${e.t < 0 ? 'in ' + -e.t : e.t || 'today'}" aria-label="Go to ${e.title}"></button>`).join('');
 $('marks').onclick = e => { const b = e.target.closest('button'); if (b) goTo(EVENTS[b.dataset.i]); };
 $('place').insertAdjacentHTML('beforeend', PLACES.map((p, i) => `<option value="${i}">${p[0]}</option>`).join(''));
 $('place').onchange = e => { const p = PLACES[e.target.value]; if (!p) return follow(null); const a = anchor(p[1], p[2]); follow(a, p[0]); if (time <= a.poly.begin) { const to = rot(plateQ(a.plate, time), a.v); calm ? aim(to) : fly = { to, k: 0 }; } };

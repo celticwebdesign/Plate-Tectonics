@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drifting continents</title>
-<meta name="claude:search" content="An interactive 3D globe of plate tectonics over the last 1,000 million years. Play time backwards or forwards, scrub a geological timeline, jump to moments such as Pangaea and Rodinia, and follow a modern city as its plate moves. The page takes the colour of each geological period. Also: continental drift map, paleogeography globe.">
+<meta name="claude:search" content="An interactive 3D globe of plate tectonics over the last 1,000 million years and a forecast of the next 250 million. Play time backwards or forwards, scrub a geological timeline, jump to moments such as Pangaea and Rodinia, and follow a modern city as its plate moves. The page takes the colour of each geological period. Also: continental drift map, paleogeography globe.">
 <style>
 {{STYLE}}
 </style>
@@ -73,11 +73,13 @@
     <p>Plate motions, coastlines and boundaries come from the published reconstruction by Merdith and others (2021), “Extending full-plate tectonic models into deep time”, Earth-Science Reviews 214, supplied by <a href="https://www.gplates.org/">GPlates</a>. Thin outlines are today’s coastlines carried back on their plates.</p>
     <p>Ancient seas, land and mountains come from the <a href="https://zenodo.org/records/5460860">PALEOMAP elevation maps by Scotese and Wright (2018)</a>, used under CC BY 4.0, and go back 540 million years. They were drawn for a different plate model, so each height has been moved to the same rock in this one. Small gaps and overlaps appear where the two models disagree. They are broad estimates about 100 km across, not surveys. Ice is not drawn, though Greenland’s height today includes its ice sheet. Before 540 million years ago you see only today’s coastlines.</p>
     <p>Confidence falls with age. Before about 200 million years ago there is almost no ocean floor left to measure, so ocean plates and their boundaries are inferred. Ancient latitude is recorded by magnetism in rocks, but longitude is not, so east–west positions are much less certain. Boundaries are sampled every 5 million years. Each piece of land appears at the age the model gives it, so many pieces arrive together at 600 and 410 million years ago.</p>
+    <p>The future follows a forecast by <a href="https://zenodo.org/records/10596610">Christopher Scotese’s PALEOMAP project</a>, used under CC BY 4.0 and one of several competing ideas. The first few tens of millions of years mostly extend today’s motion. After that it is informed guesswork. Land keeps today’s shape and height, so new mountains and changing seas are not shown and colliding pieces can overlap. Plate boundaries are left out because the forecast does not include them.</p>
     <p>Keys: space plays or pauses, left and right arrows step through time, comma and full stop jump between moments. 3D drawing by three.js.</p>
   </details>
 </footer>
 <script type="application/json" id="meta">{{META}}</script>
 <script type="text/plain" id="bin">{{BIN}}</script>
+<script type="text/plain" id="future">{{FUTURE}}</script>
 <script type="text/plain" id="relief">{{RELIEF}}</script>
 <script>
 {{LIBS}}

@@ -15,9 +15,13 @@ const PERIODS = [
   ['Paleogene', 66, '#fd9a52', 'Mammals and birds take over from the dinosaurs.'],
   ['Neogene', 23, '#ffe619', 'Grasslands spread; the first human ancestors.'],
   ['Quaternary', 2.6, '#f9f97f', 'Ice ages, mammoths and modern humans.'],
+  ['Future', -.5, '#dfe5ea', 'A forecast: one published idea of what comes next.'], // no chart colour exists yet
 ];
-// t in Ma; look = present-day [lon, lat] whose plate the camera turns towards at that time
+// t in Ma, below 0 for the future; look = present-day [lon, lat] whose plate the camera turns towards at that time
 const EVENTS = [
+  { t: -250, title: 'Pangaea Ultima', look: [5, 10], text: 'In this forecast the Atlantic has mostly closed and the continents ring a trapped inner sea. Other geologists expect the Pacific to close instead, or the Arctic.' },
+  { t: -100, title: 'The Atlantic stops growing', look: [-25, 5], text: 'The Atlantic reaches its widest, then new subduction zones along its edges begin to swallow it. Nothing of the kind has clearly started today, so this is the forecast’s boldest guess.' },
+  { t: -50, title: 'Africa splits', look: [28, 5], text: 'Eastern and southern Africa have pulled about 500 kilometres away, continuing the rift that is opening in East Africa today. The Mediterranean is nearly shut, and Los Angeles is sliding past San Francisco.' },
   { t: 0, title: 'Today', look: [-15, 15], text: 'Plates are still moving, at about the speed fingernails grow. The Atlantic widens by a couple of centimetres a year while the Pacific slowly shrinks.' },
   { t: 50, title: 'India meets Asia', look: [79, 24], text: 'After a fast run north, India begins to collide with Asia. The gap you see here was filled by India’s northern edge, since crumpled into the Himalaya, which are still rising.' },
   { t: 66, title: 'The dinosaurs’ last day', look: [-89, 21], text: 'An asteroid strikes what is now Mexico’s Yucatán coast. India is still an island, crossing the hotspot whose lavas built the Deccan Traps.' },
@@ -46,7 +50,7 @@ const NAMES = [
   { n: 'Antarctica', at: [75, -76] },
   { n: 'Greenland', at: [-41, 72] },
 ];
-const SUPER = [[175, 320, 'Pangaea', [-5, 12]], [330, 540, 'Gondwana', [22, 2]], [780, 930, 'Rodinia', [-98, 47]]];
+const SUPER = [[-250, -215, 'Pangaea Ultima', [5, 10]], [175, 320, 'Pangaea', [-5, 12]], [330, 540, 'Gondwana', [22, 2]], [780, 930, 'Rodinia', [-98, 47]]];
 const PLACES = [
   ['Beijing', 116.4, 39.9], ['Buenos Aires', -58.4, -34.6], ['Cairo', 31.2, 30], ['Cape Town', 18.6, -33.9], ['Delhi', 77.2, 28.6], ['Edinburgh', -3.2, 55.9],
   ['Lagos', 3.4, 6.5], ['London', -0.1, 51.5], ['Madrid', -3.7, 40.4], ['Moscow', 37.6, 55.8], ['Mumbai', 72.9, 19.1], ['Nairobi', 36.8, -1.3], ['New York', -74, 40.7],
